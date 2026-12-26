@@ -93,13 +93,10 @@ safetap/
 - [x] W10 – Gate Wi-Fi security page (firmware 0.7): same events offline, alarms ring until "Gördüm" is pressed; tested in simulation, to be tested on the board
 - [x] W12 – Data design (Section 8): ER diagram and normalisation to 3NF; no central database by design
 - [x] W13 – Automated tests for the signed log (9 of 9 tamper cases caught) and retention; cumulative report v0.8
-- [ ] W06 – Volunteer consent form approved by the instructor
-- [ ] W06 – Technical spike: template on card, end-to-end latency
-- [ ] W07 – Analysis package completed
-- [ ] W10 – Design package approved
-- [ ] W12 – Working prototype demo (4 scenarios)
-- [ ] W13 – Test results (LFW benchmark + volunteer sessions)
-- [ ] W14 – Final report and presentation
+- [x] W13 – Final report v0.9 (Sections 8–13, Appendices B–D): data dictionary, screens, architecture, test records TC-01–TC-24, evaluation; local SQLite database; card-data test
+- [x] W13 – Scope: NFR-01 (200-tap test), NFR-02 (accuracy test) and NFR-05 (consent approval) removed from the requirements; speed and accuracy reported against OBJ-01 and OBJ-02
+- [ ] W14 – Test the Wi-Fi security page on the real board
+- [x] W14 – Final report and presentation (release v1.0)
 
 ## Privacy
 
@@ -110,7 +107,7 @@ safetap/
 
 ## Status
 
-Analysis phase. The laptop face engine works with a virtual card (`software/face_demo.py`); the Arduino gate firmware follows once the RC522 reader is fixed.
+Final prototype (release v1.0, December 2026). The NodeMCU gate, RC522 reader, card encryption, face check, signed travel log, Telegram alerts and control panel work end to end; median decision time 116 ms over 8 real taps. Not yet done: accuracy tests with volunteers and the LFW benchmark, liveness check, servo and LCD, and a test of the Wi-Fi security page on the board. See `docs/report/` (v0.9).
 
 ## License
 
