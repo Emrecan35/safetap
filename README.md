@@ -12,16 +12,19 @@ A bench-scale prototype built with Arduino and OpenCV for the İzmirim Kart use 
 ## How it works
 
 1. **Enrollment:** the passenger looks at the camera once. A 128-value face template is extracted (OpenCV YuNet + SFace), compressed to 8-bit values, encrypted with AES and written to a MIFARE Classic 1K card. No photo is stored.
-2. **Tap:** the card is tapped on the RC522 reader. The Arduino reads the encrypted template and sends it to the edge processor (laptop) over USB serial.
+2. **Tap:** the card is tapped on the RC522 reader. The gate controller (NodeMCU ESP8266) reads the encrypted template and sends it to the edge processor (laptop) over USB serial.
 3. **Verify:** the edge processor captures the live face, compares it with the card template and returns `OPEN` or `DENY`.
 4. **Gate:** on a match, the servo opens the gate, the green LED lights and the LCD greets the passenger. On a mismatch, the passenger gets a second attempt.
-5. **Log and alert:** every decision is logged (card ID, station, time, decision, score, latency). A repeated mismatch sends a silent alert to the security screen.
+5. **Log and silent alert:** every decision is logged (card ID, station, time, decision, score, latency). A repeated mismatch keeps the gate closed and sends a **silent alert over Wi-Fi** to the security post: the gate NodeMCU runs its own Wi-Fi network, and the guard's phone shows the alert on a web page with a sound and vibration. At the turnstile a buzzer sounds an alarm pattern (a setting in the firmware, `SILENT_DENY`, keeps the gate silent instead, as in the original design).
 
 ```
- RFID card ──► RC522 ──► Arduino Uno ──USB serial──► Edge processor (laptop)
-                         │  servo gate              │  camera + OpenCV
-                         │  LCD, LEDs, buzzer       │  SQLite travel log
-                         ◄────── OPEN / DENY ───────┘  security alert screen
+ TURNSTILE                                                         SECURITY POST
+ RFID card ──► RC522 ──► NodeMCU ESP8266 ──USB serial──► Laptop
+                         │ LED, buzzer (servo, LCD next) │ camera + OpenCV
+                         │ ◄──── OPEN / RETRY / DENY ────┘ face match, log
+                         │
+                         └── own Wi-Fi network ──────────────────────► guard's phone
+                                                                         alert page, sound
 ```
 
 In this prototype the comparison runs on the edge processor (**store-on-card**). In the target production design, the comparison moves into the card's secure element (**match-on-card**), so the template never leaves the card.
@@ -37,12 +40,14 @@ In this prototype the comparison runs on the edge processor (**store-on-card**).
 
 | Part | Role |
 |---|---|
-| Arduino Uno R3 (compatible) | Gate controller |
+| NodeMCU V3 ESP8266 | Gate controller (replaced the Uno, whose USB upload path is faulty) |
 | RC522 RFID reader + MIFARE Classic 1K cards | Card reading and writing |
 | SG90 micro servo | Gate arm |
-| 16x2 LCD with I2C module | Passenger messages |
-| Green/red LEDs, buzzer | Feedback |
+| 20x4 LCD with I2C module | Passenger messages |
+| Green/red LEDs | Gate feedback |
 | Laptop with webcam | Edge processor |
+| Active buzzer module (on the gate NodeMCU) | Sound feedback at the turnstile |
+| Guard's phone (via the gate NodeMCU's Wi-Fi) | Security post: alert page |
 
 Wiring: see [`hardware/wiring.md`](hardware/wiring.md).
 
@@ -50,14 +55,19 @@ Wiring: see [`hardware/wiring.md`](hardware/wiring.md).
 
 ```
 safetap/
-├── firmware/gate_controller/   Arduino sketch for the turnstile
-├── software/                   Python: enrollment, verification, logging, alert screen
+├── firmware/gate_controller/   NodeMCU sketch for the turnstile (safetap_gate)
+├── firmware/security_post/     Optional separate buzzer unit (later)
+├── software/                   Python: enrollment, verification, logging, alert client
 │   └── models/                 OpenCV face models (downloaded, not committed)
+├── keys/                       Public keys of the gates (verify travel logs)
 ├── hardware/                   Wiring and parts list
-├── tests/                      Benchmarks for OBJ-01 and OBJ-02
+├── tests/                      Automated log tests and benchmarks for OBJ-01 and OBJ-02
 ├── docs/
-│   ├── report/                 Cumulative project report versions
-│   └── diagrams/               UML, ERD, BPMN and architecture diagrams
+│   ├── report/                 Cumulative project report (latest version)
+│   ├── elicitation/            Questionnaire, interview guide and observation form
+│   ├── forms/                  Volunteer consent form (draft, awaiting approval)
+│   ├── diagrams/               BPMN, use case and ER diagrams (draw.io + PNG)
+│   └── examples/               Example lawful-request export (illustrative records)
 └── data/                       Local test data (never committed)
 ```
 
@@ -65,7 +75,25 @@ safetap/
 
 - [x] W02 – Problem definition and objectives (Section 1)
 - [x] W03 – Project charter, feasibility, work plan and budget (Sections 2–3)
-- [ ] W04 – Hardware ordered, consent form drafted
+- [x] W03 – Main hardware on hand (Uno, RC522, servo, LCD, ESP8266)
+- [x] W04 – Laptop face engine: enrollment, verification, 8-bit template, AES-GCM card blob (157 bytes)
+- [x] W04 – RC522 reads MIFARE Classic 1K (UID, all 64 blocks); gate controller moved to NodeMCU
+- [x] W04 – NodeMCU gate firmware and `gate_bridge.py` written (tested against a simulated gate)
+- [x] W04 – Template written to the real card; first real-card run: median 116 ms over 8 taps
+- [ ] W04 – Silent alert page on the gate NodeMCU's own Wi-Fi (phone as security post): written, to be tested on the board
+- [x] W05 – Control panel (`software/safetap_app.py`): gate, card enrollment/erasing, signed log tools, Telegram setup in one window
+- [x] W05 – Travel log signed by the gate controller (Ed25519 key kept on the NodeMCU), tap list in gate flash, RFC 3161 time stamps: tested with the real gate (25 Oct)
+- [x] W05 – Buzzer on the gate; software reinstalled from this README and card re-enrolled (25 Oct)
+- [ ] W05 – Telegram alerts, retention with deletion records, export for a lawful request, cross-check: tested on a simulated gate, to be tested with the real gate
+- [x] W05 – Requirements specification (Section 5): MoSCoW priorities, business rules, traceability matrix
+- [x] W05 – Fieldwork: questionnaire (23 answers), 5 interviews, gate observation at Sarnıç, operator reply
+- [x] W08 – Business process analysis (Section 6): AS-IS and TO-BE BPMN models
+- [x] W09 – Use cases (Section 7): actors, use case diagram, main success scenario for every use case
+- [x] W09–W10 – Telegram notifications for security (system, session, every card read, read errors, alerts); lawful-request dialog with a readable report
+- [x] W10 – Gate Wi-Fi security page (firmware 0.7): same events offline, alarms ring until "Gördüm" is pressed; tested in simulation, to be tested on the board
+- [x] W12 – Data design (Section 8): ER diagram and normalisation to 3NF; no central database by design
+- [x] W13 – Automated tests for the signed log (9 of 9 tamper cases caught) and retention; cumulative report v0.8
+- [ ] W06 – Volunteer consent form approved by the instructor
 - [ ] W06 – Technical spike: template on card, end-to-end latency
 - [ ] W07 – Analysis package completed
 - [ ] W10 – Design package approved
@@ -82,7 +110,7 @@ safetap/
 
 ## Status
 
-Analysis phase. Code will be added as the work packages progress.
+Analysis phase. The laptop face engine works with a virtual card (`software/face_demo.py`); the Arduino gate firmware follows once the RC522 reader is fixed.
 
 ## License
 
