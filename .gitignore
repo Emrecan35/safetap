@@ -218,3 +218,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# SafeTap: never commit biometric or personal data
+software/models/*.onnx
+data/*
+!data/README.md
+*.db
+*.sqlite
+*.csv
+!docs/examples/*.csv
+!docs/examples/*.db
+consent_forms/
